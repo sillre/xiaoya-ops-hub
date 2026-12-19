@@ -1,0 +1,27 @@
+# Runtime data & secrets
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+config.json
+.session_secret
+audit.log
+*.token
+.env
+
+# Backups & temp files
+*.bak
+*.bak-*
+*.log
+vendor/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db

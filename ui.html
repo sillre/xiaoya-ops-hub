@@ -1,0 +1,983 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>小雅 token 控制台</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23f2f0ea'/><text x='16' y='23' font-size='21' font-weight='700' font-family='Arial' text-anchor='middle' fill='%23a8701f'>O</text></svg>">
+<style>
+  :root{
+    --bg:#0d1116; --surface:#141a21; --surface-2:#1a222b; --line:#27313c;
+    --fg:#eae7e0; --muted:#95a0ad; --faint:#73808d;
+    --accent:#e2b166; --ok:#6cc49d; --warn:#e3b341; --bad:#e07a72;
+    --sans:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Segoe UI",sans-serif;
+    --mono:"Cascadia Mono","JetBrains Mono",Consolas,"SFMono-Regular",monospace;
+  }
+  html[data-theme="light"]{
+    --bg:#f2f0ea; --surface:#fbfaf7; --surface-2:#ffffff; --line:#dcd7cc;
+    --fg:#1b2027; --muted:#5e6873; --faint:#79828b;
+    --accent:#a8701f; --ok:#267e59; --warn:#b87812; --bad:#bb4b42;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--fg); font-family:var(--sans);
+    font-size:14px; line-height:1.55; min-height:100vh; -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  button,input,select,textarea{font:inherit;color:inherit}
+  .wrap{max-width:1160px;margin:0 auto;padding:0 clamp(14px,3vw,36px) 56px}
+
+  /* Topbar */
+  .topbar{
+    position:sticky;top:0;z-index:20;background:var(--bg);
+    border-bottom:1px solid var(--line);
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
+    padding:12px 0;
+  }
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.04em;font-size:15px}
+  .brand-dot{color:var(--accent)}
+  .nav-tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tab-btn{
+    appearance:none;background:transparent;border:1px solid var(--line);color:var(--muted);
+    padding:6px 13px;border-radius:999px;cursor:pointer;font-size:13px;font-weight:600;
+    transition:all .15s;
+  }
+  .tab-btn:hover{color:var(--fg);border-color:var(--accent)}
+  .tab-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  html:not([data-theme="light"]) .tab-btn.active{color:#111}
+  .top-actions{display:flex;align-items:center;gap:8px}
+  .ghost-btn{
+    appearance:none;background:var(--surface);border:1px solid var(--line);color:var(--muted);
+    padding:5px 11px;border-radius:999px;cursor:pointer;font-size:12px;
+  }
+  .ghost-btn:hover{color:var(--fg);border-color:var(--accent)}
+
+  /* Common UI */
+  .panel{display:none;padding-top:20px}
+  .panel.active{display:block}
+  .grid{display:grid;gap:14px}
+  .grid-4{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+  .grid-2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;
+  }
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .card-title{font-weight:700;font-size:15px;margin:0}
+  .muted{color:var(--muted);font-size:12.5px}
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .badge{
+    display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;
+    font-size:12px;font-weight:600;border:1px solid var(--line);background:var(--surface-2);
+  }
+  .b-ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,transparent)}
+  .b-warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 40%,transparent)}
+  .b-bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,transparent)}
+  .b-idle{color:var(--muted)}
+  .btn{
+    appearance:none;border:1px solid var(--line);background:var(--surface-2);color:var(--fg);
+    padding:7px 13px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;
+    transition:border-color .15s,background .15s,opacity .15s;
+  }
+  .btn:hover:not(:disabled){border-color:var(--accent)}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  html:not([data-theme="light"]) .btn-primary{color:#111}
+  .btn-danger{border-color:color-mix(in srgb,var(--bad) 45%,transparent);color:var(--bad)}
+  .btn-sm{padding:5px 10px;font-size:12px}
+  .banner{
+    padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);
+    margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  }
+  .banner-warn{border-color:color-mix(in srgb,var(--warn) 50%,transparent)}
+  .banner-ok{border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+
+  /* Stats & Ports */
+  .stat-val{font-family:var(--mono);font-size:1.35rem;font-weight:700;margin:4px 0}
+  .bar{height:4px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:8px}
+  .bar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+  .ports-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px}
+  .port-pill{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);font-size:12.5px;
+  }
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0}
+  .dot-ok{background:var(--ok)}
+  .dot-bad{background:var(--bad)}
+  .actions-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+  .action-card{
+    text-align:left;padding:11px 12px;border-radius:9px;border:1px solid var(--line);
+    background:var(--surface-2);cursor:pointer;display:flex;flex-direction:column;gap:4px;
+  }
+  .action-card:hover{border-color:var(--accent)}
+  .action-card.danger{border-color:color-mix(in srgb,var(--bad) 50%,transparent)}
+  .action-card.danger:hover{border-color:var(--bad)}
+  .action-card.danger b{color:var(--bad)}
+  .action-card b{font-size:13.5px}
+  .action-card span{font-size:12px;color:var(--muted)}
+  pre.logbox{
+    margin:10px 0 0;padding:12px;border-radius:9px;background:var(--bg);border:1px solid var(--line);
+    font-family:var(--mono);font-size:12px;line-height:1.45;max-height:360px;overflow:auto;white-space:pre-wrap;word-break:break-all;
+  }
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+  th{color:var(--muted);font-weight:600;font-size:12px}
+
+  /* Token cards */
+  .token-card{display:flex;flex-direction:column;gap:10px}
+  .kv-row{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;border-bottom:1px dashed var(--line);padding:4px 0}
+  .kv-row span:first-child{color:var(--muted)}
+  details.manual-box summary{cursor:pointer;font-size:12.5px;color:var(--muted);user-select:none}
+  .input-row{display:flex;gap:8px;margin-top:8px}
+  input[type="text"],input[type="password"],input[type="number"],select,textarea{
+    width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);
+    font-size:13px;outline:none;
+  }
+  input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+
+  /* AI Chat */
+  .ai-layout{display:grid;grid-template-columns:230px 1fr;gap:14px;align-items:start}
+  @media(max-width:820px){.ai-layout{grid-template-columns:1fr}}
+  .sess-list{display:flex;flex-direction:column;gap:6px;max-height:480px;overflow:auto}
+  .sess-item{
+    display:flex;align-items:center;justify-content:space-between;gap:6px;
+    padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);cursor:pointer;font-size:13px;
+  }
+  .sess-item.active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface-2))}
+  .sess-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+  .skills-bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .skill-tag{font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:6px;border:1px solid var(--line);color:var(--muted)}
+  .chat-box{
+    min-height:360px;max-height:520px;overflow:auto;padding:12px;border-radius:10px;
+    border:1px solid var(--line);background:var(--bg);display:flex;flex-direction:column;gap:12px;
+  }
+  .msg{padding:10px 13px;border-radius:10px;max-width:92%;word-break:break-word}
+  .msg-user{align-self:flex-end;background:color-mix(in srgb,var(--accent) 18%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+  .msg-assistant{align-self:flex-start;background:var(--surface);border:1px solid var(--line);width:100%;max-width:100%}
+  .msg-assistant pre{background:var(--bg);border:1px solid var(--line);padding:9px;border-radius:7px;overflow:auto;font-family:var(--mono);font-size:12px}
+  .msg-assistant code{font-family:var(--mono);font-size:12px;background:var(--surface-2);padding:1px 4px;border-radius:4px}
+  .prop-card{
+    border:1px solid var(--warn);background:var(--surface-2);border-radius:10px;padding:12px;margin-top:8px;
+  }
+  .prop-card pre{margin:6px 0;padding:8px;background:var(--bg);border-radius:6px;font-family:var(--mono);font-size:12px;overflow:auto}
+  .chat-composer{display:flex;gap:8px;margin-top:10px;align-items:flex-end}
+  .chat-composer textarea{min-height:52px;max-height:140px;resize:vertical}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chip{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);cursor:pointer;color:var(--muted)}
+  .chip:hover{color:var(--fg);border-color:var(--accent)}
+
+  /* Modal */
+  .modal-mask{
+    position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;
+    padding:16px;z-index:50;
+  }
+  .modal-mask.show{display:flex}
+  .modal{
+    width:100%;max-width:460px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;
+    max-height:90vh;overflow:auto;
+  }
+  .qr-box{display:flex;flex-direction:column;align-items:center;gap:12px;padding:10px 0;text-align:center}
+  .qr-box img{width:230px;height:230px;background:#fff;padding:10px;border-radius:12px}
+  .form-group{margin-bottom:11px}
+  .form-group label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+  .toast{
+    position:fixed;bottom:20px;right:20px;z-index:60;background:var(--surface-2);border:1px solid var(--accent);
+    padding:10px 14px;border-radius:10px;font-size:13px;display:none;max-width:340px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand">
+      <span>小雅 token 控制台</span>
+    </div>
+    <nav class="nav-tabs">
+      <button class="tab-btn active" data-tab="ops">🚨 应急运维</button>
+      <button class="tab-btn" data-tab="tokens">🔑 小雅 Token 扫码</button>
+      <button class="tab-btn" data-tab="ai">🤖 内置 AI 运维</button>
+    </nav>
+    <div class="top-actions">
+      <button class="ghost-btn" id="openSettingsBtn">⚙️ API / PIN 设置</button>
+      <button class="ghost-btn" id="themeBtn">夜间</button>
+    </div>
+  </header>
+
+  <!-- TAB 1: 零 AI 应急运维 -->
+  <section id="panel-ops" class="panel active">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title">零 AI 应急体检与安全操作</h2>
+        <div class="muted" id="opsCheckedAt">正在读取路由器实时状态...</div>
+      </div>
+      <button class="btn btn-primary btn-sm" id="refreshHealthBtn">🔄 立即体检</button>
+    </div>
+
+    <div class="grid grid-4" id="opsSummaryGrid"></div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="card-head">
+        <h3 class="card-title">核心端口探测</h3>
+        <span class="muted" id="opsNetSummary"></span>
+      </div>
+      <div class="ports-grid" id="portsGrid"></div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="card-head">
+        <h3 class="card-title">一键安全自救操作（白名单 · 绝不删建容器）</h3>
+      </div>
+      <div class="actions-grid" id="actionsGrid"></div>
+    </div>
+
+    <div class="grid grid-2" style="margin-top:14px">
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">日志查看器（已自动脱敏）</h3>
+          <div style="display:flex;gap:6px;align-items:center">
+            <select id="logSource" style="width:auto"></select>
+            <button class="btn btn-sm" id="loadLogBtn">读取</button>
+          </div>
+        </div>
+        <pre class="logbox" id="logBox">点击「读取」查看最近日志...</pre>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">Docker 容器状态</h3>
+        </div>
+        <div style="max-height:360px;overflow:auto">
+          <table>
+            <thead><tr><th>容器</th><th>状态</th><th>详情</th></tr></thead>
+            <tbody id="containersTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: 小雅 Token 扫码与有效期中心 -->
+  <section id="panel-tokens" class="panel">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title">小雅 Token 扫码接入与有效期监控</h2>
+        <div class="muted" id="tokensCheckedAt">点击右侧「全部测活刷新」可实时探测最新状态</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary btn-sm" id="refreshTokensBtn">🔍 全部测活刷新</button>
+        <button class="btn btn-sm" id="restartXiaoyaFromTokenBtn">🔄 安全重启小雅生效</button>
+      </div>
+    </div>
+
+    <div id="tokenAdvisory"></div>
+    <div class="card muted" id="tokenAuxCard" style="margin-bottom:14px;padding:11px 14px"></div>
+    <div class="grid grid-2" id="tokensGrid"></div>
+  </section>
+
+  <!-- TAB 3: 内置网页 AI 运维台 -->
+  <section id="panel-ai" class="panel">
+    <div id="aiKeyBanner"></div>
+    <div class="ai-layout">
+      <aside class="card">
+        <div class="card-head">
+          <h3 class="card-title">对话记录</h3>
+          <button class="btn btn-primary btn-sm" id="newSessionBtn">+ 新建</button>
+        </div>
+        <div class="sess-list" id="sessList"></div>
+      </aside>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title" id="chatTitle">内置 AI 运维台</h3>
+            <div class="muted" id="aiModelLine"></div>
+          </div>
+          <button class="btn btn-sm" id="aiOpenCfgBtn">⚙️ 挂接 API Key</button>
+        </div>
+
+        <div class="skills-bar" id="skillsBar"></div>
+        <div class="chat-box" id="chatBox"></div>
+
+        <div class="chips">
+          <span class="chip" data-q="先做个全盘只读体检，告诉我路由器现在健不健康">全盘只读体检</span>
+          <span class="chip" data-q="帮我看看小雅和 Emby 最近有没有报错日志">查小雅/Emby 日志</span>
+          <span class="chip" data-q="小米投影仪卡顿或打不开怎么办，按手册查一下">投影仪排障</span>
+        </div>
+
+        <div class="chat-composer">
+          <textarea id="chatInput" placeholder="输入问题（例如：小雅放不出片怎么回事 / 帮我查最近报错日志；Enter 发送，Shift+Enter 换行）"></textarea>
+          <button class="btn btn-primary" id="sendChatBtn">发送</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- 确认弹窗 -->
+<div class="modal-mask" id="confirmModal">
+  <div class="modal">
+    <h3 class="card-title" id="confirmTitle">确认操作</h3>
+    <p class="muted" id="confirmDesc"></p>
+    <div id="confirmGuardWrap" style="display:none;margin:10px 0">
+      <label class="muted" id="confirmGuardLabel" style="display:block;margin-bottom:4px"></label>
+      <input type="text" id="confirmInput" placeholder="请输入「重启」以解锁按钮" autocomplete="off">
+    </div>
+    <pre class="logbox" id="confirmOut" style="display:none;max-height:200px"></pre>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+      <button class="btn" id="confirmCancel">关闭</button>
+      <button class="btn btn-primary" id="confirmOk">确认执行</button>
+    </div>
+  </div>
+</div>
+
+<!-- 二维码弹窗 -->
+<div class="modal-mask" id="qrModal">
+  <div class="modal">
+    <div class="card-head">
+      <h3 class="card-title" id="qrTitle">手机扫码接入</h3>
+      <button class="ghost-btn" id="qrClose">关闭</button>
+    </div>
+    <div class="qr-box">
+      <img id="qrImg" alt="二维码">
+      <div id="qrTip" class="muted"></div>
+      <div id="qrSyncBox" style="display:none;font-size:12.5px">
+        <label><input type="checkbox" id="qrSync115" checked> 同时同步更新 <code>ali2115.txt</code> 第 1 行</label>
+      </div>
+      <div id="qrStatus" class="badge b-idle">等待生成...</div>
+      <button class="btn btn-sm" id="qrRefreshBtn">重新生成二维码</button>
+    </div>
+  </div>
+</div>
+
+<!-- API / PIN 设置弹窗 -->
+<div class="modal-mask" id="settingsModal">
+  <div class="modal">
+    <div class="card-head">
+      <h3 class="card-title">API 与访问设置</h3>
+      <button class="ghost-btn" id="settingsClose">关闭</button>
+    </div>
+    <div class="form-group">
+      <label>模型服务商预设</label>
+      <select id="cfgProvider"></select>
+    </div>
+    <div class="form-group">
+      <label>Base URL (OpenAI 兼容)</label>
+      <input type="text" id="cfgBaseUrl" placeholder="https://api.deepseek.com/v1">
+    </div>
+    <div class="form-group">
+      <label>模型名称</label>
+      <input type="text" id="cfgModel" placeholder="deepseek-chat">
+    </div>
+    <div class="form-group">
+      <label>API Key（留空表示保留当前或暂不配置）</label>
+      <input type="password" id="cfgApiKey" placeholder="sk-...">
+      <div class="muted" id="cfgKeyState" style="margin-top:4px"></div>
+    </div>
+    <div class="form-group" style="display:flex;align-items:center;gap:10px">
+      <label style="margin:0;display:flex;align-items:center;gap:6px;cursor:pointer">
+        <input type="checkbox" id="cfgUseProxy"> 经 OpenClash 代理访问 (127.0.0.1:7890)
+      </label>
+    </div>
+    <div class="form-group" id="cfgProxyWrap">
+      <label>代理地址</label>
+      <input type="text" id="cfgProxyUrl" value="http://127.0.0.1:7890">
+    </div>
+    <hr style="border:none;border-top:1px solid var(--line);margin:14px 0">
+    <div class="form-group">
+      <label>可选网页访问 PIN 码（留空不改；如已设置可点右侧清除）</label>
+      <div class="input-row">
+        <input type="password" id="cfgNewPin" placeholder="设置新 PIN 码（可选）">
+        <button class="btn btn-sm" id="clearPinBtn" type="button">清除 PIN</button>
+      </div>
+    </div>
+    <div id="cfgTestOut" class="muted" style="margin-bottom:10px"></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="cfgClearKeyBtn" type="button">清空 Key</button>
+      <div style="display:flex;gap:8px">
+        <button class="btn" id="cfgTestBtn" type="button">测试连通性</button>
+        <button class="btn btn-primary" id="cfgSaveBtn" type="button">保存设置</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PIN 登录锁弹窗 -->
+<div class="modal-mask" id="pinModal">
+  <div class="modal" style="max-width:340px">
+    <h3 class="card-title">输入访问 PIN 码</h3>
+    <p class="muted">本控制台已开启本地 PIN 保护</p>
+    <input type="password" id="loginPinInput" placeholder="请输入 PIN 码">
+    <div class="muted" id="loginPinErr" style="color:var(--bad);margin-top:6px"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px">
+      <button class="btn btn-primary" id="loginPinBtn">解锁</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function toast(msg){
+  const el = $("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.style.display = "none", 3200);
+}
+
+// Theme toggle
+const themeBtn = $("themeBtn");
+function setTheme(t){
+  document.documentElement.dataset.theme = t;
+  themeBtn.textContent = t === "dark" ? "日间" : "夜间";
+}
+setTheme(localStorage.getItem("opshub-theme") === "dark" ? "dark" : "light");
+themeBtn.onclick = () => {
+  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  setTheme(t);
+  try{ localStorage.setItem("opshub-theme", t); }catch(e){}
+};
+
+async function api(url, opts = {}){
+  const r = await fetch(url, {
+    cache: "no-store",
+    headers: {"Content-Type": "application/json", ...(opts.headers || {})},
+    ...opts,
+  });
+  const j = await r.json().catch(() => ({ok:false, error:"响应解析失败"}));
+  if(r.status === 401 && j.auth_required){
+    $("pinModal").classList.add("show");
+    throw new Error("需要 PIN 解锁");
+  }
+  return j;
+}
+
+// Tabs & URL Hash
+function switchTab(tab){
+  if(!["ops","tokens","ai"].includes(tab)) tab = "ops";
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + tab));
+  if(location.hash !== "#" + tab) history.replaceState(null, "", "#" + tab);
+  if(tab === "ops" && !window._opsLoaded) loadHealth();
+  if(tab === "tokens" && !window._tokensLoaded) loadTokens(false);
+  if(tab === "ai" && !window._aiLoaded) initAI();
+}
+document.querySelectorAll(".tab-btn").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+window.addEventListener("hashchange", () => switchTab((location.hash || "#ops").slice(1)));
+
+// ==================== TAB 1: OPS ====================
+async function loadHealth(){
+  try{
+    const d = await api("/api/ops/health");
+    window._opsLoaded = true;
+    $("opsCheckedAt").textContent = "最近体检：" + d.checked_at;
+    const sys = d.system || {};
+    const net = d.network || {};
+    const temps = sys.temps || {};
+    const tempStr = [temps.zone1_c ? `主板 ${temps.zone1_c}℃` : "", temps.nvme_c ? `NVMe ${temps.nvme_c}℃` : ""].filter(Boolean).join(" · ") || "-";
+    const diskHtml = (d.disks || []).map(x => `${esc(x.mount)}: ${esc(x.pct)} (剩 ${esc(x.avail)})`).join("<br>");
+
+    $("opsSummaryGrid").innerHTML = `
+      <div class="card">
+        <div class="muted">连续运行 & 负载</div>
+        <div class="stat-val">${esc(sys.uptime || "-")}</div>
+        <div class="muted mono">Load: ${esc(sys.load || "-")}</div>
+      </div>
+      <div class="card">
+        <div class="muted">内存使用 (${esc(sys.ram_used_mb)} / ${esc(sys.ram_total_mb)} MB)</div>
+        <div class="stat-val">${esc(sys.ram_pct)}%</div>
+        <div class="bar"><i style="width:${Math.min(100, sys.ram_pct || 0)}%"></i></div>
+        <div class="muted" style="margin-top:6px">可用 ${esc(sys.ram_avail_mb)} MB · Swap ${esc(sys.swap_used_mb)} MB</div>
+      </div>
+      <div class="card">
+        <div class="muted">代理与网络核心</div>
+        <div class="stat-val">${net.openclash_running ? "OpenClash 运行中" : "OpenClash 离线"}</div>
+        <div class="muted">${net.default_route_ok ? "✅ 默认网关 → .2 正常" : "⚠️ 默认网关异常"} · NAT链 ${esc(net.docker_nat_rules)} 条</div>
+      </div>
+      <div class="card">
+        <div class="muted">温度 & 磁盘空间</div>
+        <div class="stat-val" style="font-size:1.05rem">${esc(tempStr)}</div>
+        <div class="muted mono" style="margin-top:4px">${diskHtml}</div>
+      </div>
+    `;
+    $("opsNetSummary").textContent = `eth1: ${net.eth1 || "-"} | eth2(IPTV): ${net.eth2 || "-"}`;
+
+    $("portsGrid").innerHTML = (d.ports || []).map(p => `
+      <div class="port-pill">
+        <span><span class="dot ${p.ok ? "dot-ok" : "dot-bad"}" style="margin-right:6px"></span>${esc(p.label)}</span>
+        <span class="mono muted">:${p.port}</span>
+      </div>
+    `).join("");
+
+    $("actionsGrid").innerHTML = (d.actions || []).map(a => `
+      <button class="action-card ${a.danger ? "danger" : ""}" onclick="openConfirm('${esc(a.id)}','${esc(a.label)}','${esc(a.desc)}','${esc(a.require_confirm_text || "")}')">
+        <b>${a.danger ? "⚠️ " : ""}${esc(a.label)}</b>
+        <span>${esc(a.desc)}</span>
+      </button>
+    `).join("");
+
+    const sel = $("logSource");
+    if(!sel.options.length){
+      sel.innerHTML = (d.log_sources || []).map(s => `<option value="${esc(s.id)}">${esc(s.label)}</option>`).join("");
+    }
+
+    $("containersTbody").innerHTML = (d.containers || []).map(c => {
+      const cls = c.state === "running" ? "b-ok" : "b-idle";
+      return `<tr><td class="mono">${esc(c.name)}</td><td><span class="badge ${cls}">${esc(c.state)}</span></td><td class="muted">${esc(c.status)}</td></tr>`;
+    }).join("");
+  }catch(e){ toast(e.message); }
+}
+$("refreshHealthBtn").onclick = loadHealth;
+
+async function loadLogs(){
+  const src = $("logSource").value || "system";
+  $("logBox").textContent = "正在读取日志...";
+  try{
+    const d = await api(`/api/ops/logs?source=${encodeURIComponent(src)}&lines=120`);
+    $("logBox").textContent = d.content || "(空)";
+  }catch(e){ $("logBox").textContent = e.message; }
+}
+$("loadLogBtn").onclick = loadLogs;
+
+let _pendingAction = "", _pendingRequire = "";
+function openConfirm(id, label, desc, requireText = ""){
+  _pendingAction = id;
+  _pendingRequire = requireText || "";
+  $("confirmTitle").textContent = "确认执行：" + label;
+  $("confirmDesc").textContent = desc;
+  $("confirmOut").style.display = "none";
+  $("confirmOut").textContent = "";
+  $("confirmOk").style.display = "inline-block";
+  $("confirmOk").className = _pendingRequire ? "btn btn-danger" : "btn btn-primary";
+  if(_pendingRequire){
+    $("confirmGuardWrap").style.display = "block";
+    $("confirmGuardLabel").textContent = `防误触保护：请输入「${_pendingRequire}」以解锁执行按钮`;
+    $("confirmInput").value = "";
+    $("confirmInput").placeholder = `请输入「${_pendingRequire}」以解锁按钮`;
+    $("confirmOk").disabled = true;
+  }else{
+    $("confirmGuardWrap").style.display = "none";
+    $("confirmOk").disabled = false;
+  }
+  $("confirmModal").classList.add("show");
+  if(_pendingRequire) setTimeout(() => $("confirmInput").focus(), 50);
+}
+$("confirmInput").addEventListener("input", () => {
+  if(_pendingRequire){
+    $("confirmOk").disabled = $("confirmInput").value.trim() !== _pendingRequire;
+  }
+});
+$("confirmCancel").onclick = () => $("confirmModal").classList.remove("show");
+$("confirmOk").onclick = async () => {
+  if(!_pendingAction) return;
+  const ctext = _pendingRequire ? $("confirmInput").value.trim() : "";
+  if(_pendingRequire && ctext !== _pendingRequire) return;
+  $("confirmOk").disabled = true;
+  $("confirmGuardWrap").style.display = "none";
+  $("confirmOut").style.display = "block";
+  $("confirmOut").textContent = "正在安全执行并回测端口，请稍候...";
+  try{
+    const res = await api("/api/ops/action", {method:"POST", body:JSON.stringify({action_id:_pendingAction, confirm_text:ctext})});
+    if(!res.ok && res.error){
+      $("confirmOut").textContent = "❌ " + res.error;
+      $("confirmOk").disabled = false;
+      return;
+    }
+    const ports = (res.verified_ports || []).map(p => `:${p.port}=${p.ok ? "正常" : "未就绪"}`).join(" ");
+    $("confirmOut").textContent = `结果：${res.ok ? "成功" : "异常 (exit " + res.exit_code + ")"}\n${ports ? "端口回测：" + ports + "\n" : ""}\n${res.output || ""}`;
+    $("confirmOk").style.display = "none";
+    if(_pendingAction !== "safe_reboot_router") loadHealth();
+  }catch(e){
+    $("confirmOut").textContent = e.message;
+    $("confirmOk").disabled = false;
+  }
+};
+
+// ==================== TAB 2: XIAOYA TOKENS ====================
+async function loadTokens(force){
+  $("tokensCheckedAt").textContent = force ? "正在逐个实测各网盘接口，请稍候 3~6 秒..." : "正在读取 Token 状态...";
+  try{
+    const d = await api("/api/tokens/status" + (force ? "?force=1" : ""));
+    window._tokensLoaded = true;
+    $("tokensCheckedAt").textContent = `检测时间：${d.checked_at}${d.from_cache ? "（5分钟内缓存，点右侧可强刷）" : "（刚完成实测）"}`;
+
+    const aux = d.aux || {};
+    $("tokenAuxCard").innerHTML = `
+      <b>小雅容器状态：</b><span class="mono">${esc(aux.xiaoya_container_status)}</span>
+      &nbsp;|&nbsp; <b>转存目录 ID：</b>${aux.temp_transfer_folder_configured ? `已配置 (${aux.temp_transfer_folder_len}位)` : "未配置"}
+      &nbsp;|&nbsp; <b>OpenToken 刷新地址：</b><span class="mono">${esc(aux.open_tv_token_url || "-")}</span>
+    `;
+
+    // Check advisory for opentoken endpoint
+    const ot = (d.tokens || []).find(t => t.id === "opentoken");
+    let advHtml = "";
+    if(ot && ot.endpoints){
+      const loc = ot.endpoints.local_34278 || {};
+      const rem = ot.endpoints.configured_url || {};
+      if(loc.ok && !rem.ok && !ot.using_local_connector){
+        advHtml = `
+          <div class="banner banner-warn">
+            <div>
+              <b>💡 发现优化建议：</b>当前 <code>open_tv_token_url</code> 指向外部 <code>${esc(rem.url)}</code>（返回 <b>${esc(rem.note)}</b>），而路由器本地容器 <code>34278</code> 刷新<b>完全正常</b>。建议切换为本地刷新，摆脱外部限流。
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="switchOpenTokenUrl('local')">一键切到本地 34278</button>
+          </div>`;
+      } else if(ot.using_local_connector){
+        advHtml = `
+          <div class="banner banner-ok">
+            <div>✅ OpenToken 当前已使用本地容器 <code>34278</code> 刷新。</div>
+            <button class="btn btn-sm" onclick="switchOpenTokenUrl('ilay')">切回 ilay</button>
+          </div>`;
+      }
+    }
+    $("tokenAdvisory").innerHTML = advHtml;
+
+    $("tokensGrid").innerHTML = (d.tokens || []).map(t => {
+      const badgeCls = t.status === "valid" ? "b-ok" : (t.status === "warn" ? "b-warn" : (t.status === "expired" ? "b-bad" : "b-idle"));
+      let extraRows = "";
+      if(t.id === "opentoken" && t.remain_days !== undefined && t.remain_days !== null){
+        const pct = Math.max(0, Math.min(100, (t.remain_days / 90) * 100));
+        extraRows += `
+          <div class="kv-row"><span>签发日期 / 精确到期</span><span class="mono">${esc(t.issued_at)} → ${esc(t.expiry_date)}</span></div>
+          <div class="bar"><i style="width:${pct}%"></i></div>
+        `;
+      }
+      if(t.sub_checks){
+        extraRows += Object.entries(t.sub_checks).map(([fn, info]) =>
+          `<div class="kv-row"><span>${esc(fn)}</span><span>${info.ok ? "✅ 有效" : "❌ 失效"} (${esc(info.mtime || "-")})</span></div>`
+        ).join("");
+      }
+      return `
+        <div class="card token-card">
+          <div class="card-head" style="margin-bottom:0">
+            <div>
+              <h3 class="card-title">${esc(t.name)}</h3>
+              <div class="muted mono">${esc(t.file)}</div>
+            </div>
+            <span class="badge ${badgeCls}">${esc(t.status_text)}</span>
+          </div>
+          <div>
+            ${t.account ? `<div class="kv-row"><span>账号</span><span>${esc(t.account)} ${t.vip ? "· " + esc(t.vip) : ""}</span></div>` : ""}
+            ${t.space ? `<div class="kv-row"><span>网盘容量</span><span class="mono">${esc(t.space)}</span></div>` : ""}
+            <div class="kv-row"><span>最近更新</span><span class="mono">${esc(t.updated_at || "-")}</span></div>
+            <div class="kv-row"><span>有效期说明</span><span>${esc(t.expiry_text || "-")}</span></div>
+            ${extraRows}
+            <div class="muted" style="margin-top:6px">${esc(t.detail || "")}</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-primary btn-sm" onclick="openQr('${esc(t.id)}','${esc(t.name)}')">📱 扫码自动接入</button>
+          </div>
+          <details class="manual-box">
+            <summary>📋 手动粘贴更新（兜底）</summary>
+            <div class="input-row">
+              <input type="text" id="man-${esc(t.id)}" placeholder="粘贴新的 Token 或 Cookie">
+              <button class="btn btn-sm" onclick="saveManual('${esc(t.id)}')">保存</button>
+            </div>
+          </details>
+        </div>
+      `;
+    }).join("");
+  }catch(e){ toast(e.message); }
+}
+$("refreshTokensBtn").onclick = () => loadTokens(true);
+$("restartXiaoyaFromTokenBtn").onclick = () => openConfirm("restart_xiaoya", "安全重启小雅", "写入新 Token 后重启小雅容器使配置立即生效");
+
+async function switchOpenTokenUrl(target){
+  try{
+    const res = await api("/api/tokens/switch_opentoken_url", {method:"POST", body:JSON.stringify({target})});
+    toast(res.message || res.error);
+    loadTokens(true);
+  }catch(e){ toast(e.message); }
+}
+
+async function saveManual(provider){
+  const val = $("man-" + provider).value;
+  try{
+    const res = await api("/api/tokens/manual", {method:"POST", body:JSON.stringify({provider, value:val, sync_ali2115:true})});
+    toast(res.ok ? res.message : res.error);
+    if(res.ok){ $("man-" + provider).value = ""; loadTokens(true); }
+  }catch(e){ toast(e.message); }
+}
+
+let _qrProvider = "", _qrSid = "", _qrTimer = null;
+async function openQr(provider, name){
+  _qrProvider = provider;
+  $("qrTitle").textContent = "扫码接入：" + name;
+  $("qrSyncBox").style.display = provider === "115" ? "block" : "none";
+  $("qrModal").classList.add("show");
+  await refreshQr();
+}
+async function refreshQr(){
+  clearInterval(_qrTimer);
+  $("qrImg").src = "";
+  $("qrStatus").className = "badge b-idle";
+  $("qrStatus").textContent = "正在生成二维码...";
+  $("qrTip").textContent = "";
+  try{
+    const d = await api("/api/tokens/qr/start", {method:"POST", body:JSON.stringify({provider:_qrProvider})});
+    if(!d.ok){
+      $("qrStatus").className = "badge b-bad";
+      $("qrStatus").textContent = d.error || "生成失败";
+      return;
+    }
+    _qrSid = d.session_id;
+    $("qrImg").src = d.qr_svg;
+    $("qrTip").textContent = d.tip || "";
+    $("qrStatus").textContent = "等待手机扫码...";
+    _qrTimer = setInterval(pollQr, 2000);
+  }catch(e){
+    $("qrStatus").className = "badge b-bad";
+    $("qrStatus").textContent = e.message;
+  }
+}
+async function pollQr(){
+  if(!_qrSid) return;
+  const sync = $("qrSync115").checked ? "1" : "0";
+  try{
+    const d = await api(`/api/tokens/qr/poll?session_id=${encodeURIComponent(_qrSid)}&sync_ali2115=${sync}`);
+    $("qrStatus").textContent = d.message || d.status;
+    if(d.status === "scanned"){
+      $("qrStatus").className = "badge b-warn";
+    }else if(d.status === "success"){
+      clearInterval(_qrTimer);
+      $("qrStatus").className = "badge b-ok";
+      toast(d.message);
+      loadTokens(true);
+    }else if(d.status === "expired" || d.status === "error"){
+      clearInterval(_qrTimer);
+      $("qrStatus").className = "badge b-bad";
+    }
+  }catch(e){}
+}
+$("qrRefreshBtn").onclick = refreshQr;
+$("qrClose").onclick = () => { clearInterval(_qrTimer); $("qrModal").classList.remove("show"); };
+
+// ==================== TAB 3: AI AGENT ====================
+let _curSessId = "";
+let _settingsCache = null;
+
+async function refreshSettingsState(){
+  const s = await api("/api/settings");
+  _settingsCache = s;
+  const ai = s.ai || {};
+  $("skillsBar").innerHTML = (s.skills || []).map(k => `<span class="skill-tag" title="${esc(k.description)}">${esc(k.name)}</span>`).join("");
+  if(ai.has_api_key){
+    $("aiKeyBanner").innerHTML = "";
+    $("aiModelLine").textContent = `当前模型：${ai.provider} / ${ai.model}${ai.use_proxy ? " (经代理)" : " (直连)"} · Key ${ai.api_key_masked}`;
+  }else{
+    $("aiModelLine").textContent = "未挂接 API Key（预设：" + ai.provider + " / " + ai.model + "）";
+    $("aiKeyBanner").innerHTML = `
+      <div class="banner banner-warn">
+        <div><b>API Key 暂未填写：</b>平时不花一分钱。等 AGY 没配额或路由器需要 AI 改配置时，点右侧填入 DeepSeek / 通义千问 / Gemini Key 即可立刻对话（按量计费无封顶）。</div>
+        <button class="btn btn-primary btn-sm" onclick="openSettingsModal()">立即挂接 API</button>
+      </div>`;
+  }
+}
+
+async function initAI(){
+  window._aiLoaded = true;
+  await refreshSettingsState();
+  await loadSessions();
+}
+
+async function loadSessions(){
+  const d = await api("/api/ai/sessions");
+  const list = d.sessions || [];
+  if(!_curSessId && list.length){
+    _curSessId = list[0].id;
+  }
+  $("sessList").innerHTML = list.map(s => `
+    <div class="sess-item ${s.id === _curSessId ? "active" : ""}" onclick="selectSession('${esc(s.id)}')">
+      <span class="sess-title">${esc(s.title)}</span>
+      <span class="muted" onclick="event.stopPropagation();delSession('${esc(s.id)}')" title="删除">✕</span>
+    </div>
+  `).join("") || `<div class="muted">暂无会话，直接提问将自动创建</div>`;
+  if(_curSessId){
+    await loadSessionDetail(_curSessId);
+  }else{
+    $("chatBox").innerHTML = `<div class="muted" style="text-align:center;margin:auto">已挂载 8 份本地运维手册。直接在下方输入问题开始排查。</div>`;
+  }
+}
+
+async function selectSession(sid){
+  _curSessId = sid;
+  await loadSessions();
+}
+async function delSession(sid){
+  await api("/api/ai/sessions/" + encodeURIComponent(sid), {method:"DELETE"});
+  if(_curSessId === sid) _curSessId = "";
+  await loadSessions();
+}
+$("newSessionBtn").onclick = async () => {
+  const res = await api("/api/ai/sessions", {method:"POST", body:JSON.stringify({title:"新运维对话"})});
+  _curSessId = res.session.id;
+  await loadSessions();
+};
+
+function renderMdSafe(txt){
+  let h = esc(txt);
+  h = h.replace(/```[a-zA-Z0-9_-]*\n([\s\S]*?)```/g, (_, code) => `<pre>${code}</pre>`);
+  h = h.replace(/`([^`]+)`/g, "<code>$1</code>");
+  h = h.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  return h.replace(/\n/g, "<br>");
+}
+
+async function loadSessionDetail(sid){
+  const d = await api("/api/ai/sessions/" + encodeURIComponent(sid));
+  if(!d.ok) return;
+  $("chatTitle").textContent = d.session.title || "内置 AI 运维台";
+  const propsById = {};
+  (d.proposals || []).forEach(p => propsById[p.id] = p);
+
+  const html = (d.messages || []).map(m => {
+    if(m.role === "user"){
+      return `<div class="msg msg-user">${esc(m.content)}</div>`;
+    }
+    const trace = (m.meta && m.meta.trace) || [];
+    let traceHtml = "";
+    if(trace.length){
+      const lines = trace.map(t => `[${t.tool}] ${JSON.stringify(t.args)} → ${t.ok ? "OK" : "ERR"}: ${t.preview}`).join("\n");
+      traceHtml = `<details style="margin-top:8px"><summary class="muted">🔍 查看只读排查步骤 (${trace.length} 步)</summary><pre>${esc(lines)}</pre></details>`;
+    }
+    const propIds = (m.meta && m.meta.proposals) || [];
+    const propsHtml = propIds.map(pid => {
+      const p = propsById[pid];
+      if(!p) return "";
+      const riskLabel = p.risk === "high" ? "高风险" : (p.risk === "low" ? "低风险" : "中风险");
+      const btns = p.status === "pending"
+        ? `<div style="display:flex;gap:8px;margin-top:8px">
+             <button class="btn btn-primary btn-sm" onclick="decideProposal('${esc(p.id)}','approve')">✅ 确认执行</button>
+             <button class="btn btn-danger btn-sm" onclick="decideProposal('${esc(p.id)}','reject')">❌ 拒绝</button>
+           </div>`
+        : `<div class="muted" style="margin-top:6px">状态：<b>${esc(p.status)}</b>${p.output ? `<pre>${esc(p.output)}</pre>` : ""}</div>`;
+      return `
+        <div class="prop-card">
+          <div><b>⚡ 待确认命令：${esc(p.title)}</b> <span class="badge b-warn">${riskLabel}</span></div>
+          <div class="muted" style="margin-top:4px">${esc(p.reason)}</div>
+          <pre>${esc(p.cmd)}</pre>
+          <div class="muted">回滚命令：<span class="mono">${esc(p.rollback_cmd || "-")}</span></div>
+          ${btns}
+        </div>`;
+    }).join("");
+    return `<div class="msg msg-assistant">${renderMdSafe(m.content)}${traceHtml}${propsHtml}</div>`;
+  }).join("");
+
+  $("chatBox").innerHTML = html || `<div class="muted" style="text-align:center;margin:auto">暂无消息，请在下方输入问题。</div>`;
+  $("chatBox").scrollTop = $("chatBox").scrollHeight;
+}
+
+async function decideProposal(pid, action){
+  const res = await api(`/api/ai/proposals/${encodeURIComponent(pid)}/${action}`, {method:"POST", body:"{}"});
+  toast(res.ok ? (action === "approve" ? "已执行" : "已拒绝") : res.error);
+  if(_curSessId) await loadSessionDetail(_curSessId);
+}
+
+async function sendChat(){
+  const txt = $("chatInput").value.trim();
+  if(!txt) return;
+  $("sendChatBtn").disabled = true;
+  $("chatInput").value = "";
+  $("chatBox").innerHTML += `<div class="msg msg-user">${esc(txt)}</div><div class="msg msg-assistant muted" id="thinkingBubble">正在查阅手册并排查中...</div>`;
+  $("chatBox").scrollTop = $("chatBox").scrollHeight;
+  try{
+    const res = await api("/api/ai/chat", {method:"POST", body:JSON.stringify({session_id:_curSessId, message:txt})});
+    if(res.session_id) _curSessId = res.session_id;
+    if(!res.ok){
+      toast(res.error);
+      if(res.need_api_key) openSettingsModal();
+    }
+    await loadSessions();
+  }catch(e){ toast(e.message); }
+  finally{ $("sendChatBtn").disabled = false; }
+}
+$("sendChatBtn").onclick = sendChat;
+$("chatInput").addEventListener("keydown", e => {
+  if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); sendChat(); }
+});
+document.querySelectorAll(".chip").forEach(c => c.onclick = () => { $("chatInput").value = c.dataset.q; $("chatInput").focus(); });
+
+// ==================== SETTINGS & PIN ====================
+async function openSettingsModal(){
+  const s = _settingsCache || await api("/api/settings");
+  _settingsCache = s;
+  const presets = s.presets || {};
+  const ai = s.ai || {};
+  $("cfgProvider").innerHTML = Object.entries(presets).map(([k, v]) => `<option value="${esc(k)}">${esc(v.label)}</option>`).join("");
+  $("cfgProvider").value = ai.provider || "deepseek";
+  $("cfgBaseUrl").value = ai.base_url || "";
+  $("cfgModel").value = ai.model || "";
+  $("cfgApiKey").value = "";
+  $("cfgKeyState").textContent = ai.has_api_key ? `当前已保存：${ai.api_key_masked}（留空则保持不变）` : "当前未设置 API Key";
+  $("cfgUseProxy").checked = !!ai.use_proxy;
+  $("cfgProxyUrl").value = ai.proxy_url || "http://127.0.0.1:7890";
+  $("cfgNewPin").value = "";
+  $("cfgTestOut").textContent = "";
+  $("settingsModal").classList.add("show");
+}
+$("cfgProvider").onchange = () => {
+  const p = (_settingsCache && _settingsCache.presets || {})[$("cfgProvider").value];
+  if(p && $("cfgProvider").value !== "custom"){
+    $("cfgBaseUrl").value = p.base_url;
+    $("cfgModel").value = p.model;
+    $("cfgUseProxy").checked = !!p.use_proxy;
+  }
+};
+$("openSettingsBtn").onclick = openSettingsModal;
+$("aiOpenCfgBtn").onclick = openSettingsModal;
+$("settingsClose").onclick = () => $("settingsModal").classList.remove("show");
+
+function collectAiForm(){
+  return {
+    provider: $("cfgProvider").value,
+    base_url: $("cfgBaseUrl").value.trim(),
+    model: $("cfgModel").value.trim(),
+    api_key: $("cfgApiKey").value.trim(),
+    use_proxy: $("cfgUseProxy").checked,
+    proxy_url: $("cfgProxyUrl").value.trim(),
+  };
+}
+$("cfgTestBtn").onclick = async () => {
+  $("cfgTestOut").textContent = "正在发送测试请求...";
+  const res = await api("/api/ai/test", {method:"POST", body:JSON.stringify({ai: collectAiForm()})});
+  $("cfgTestOut").textContent = res.ok ? `✅ 连通成功 (${res.latency_ms}ms) · 模型：${res.model}` : `❌ 失败：${res.error}`;
+};
+$("cfgSaveBtn").onclick = async () => {
+  const payload = {ai: collectAiForm()};
+  const np = $("cfgNewPin").value.trim();
+  if(np) payload.new_pin = np;
+  const res = await api("/api/settings", {method:"POST", body:JSON.stringify(payload)});
+  _settingsCache = res;
+  toast("设置已保存");
+  $("settingsModal").classList.remove("show");
+  refreshSettingsState();
+};
+$("cfgClearKeyBtn").onclick = async () => {
+  const res = await api("/api/settings", {method:"POST", body:JSON.stringify({ai:{clear_api_key:true}})});
+  _settingsCache = res;
+  $("cfgApiKey").value = "";
+  $("cfgKeyState").textContent = "已清空 API Key";
+  toast("已清空 API Key");
+  refreshSettingsState();
+};
+$("clearPinBtn").onclick = async () => {
+  const res = await api("/api/settings", {method:"POST", body:JSON.stringify({clear_pin:true})});
+  _settingsCache = res;
+  toast("已清除网页 PIN 锁");
+};
+$("loginPinBtn").onclick = async () => {
+  const r = await fetch("/api/auth/login", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({pin:$("loginPinInput").value}),
+  });
+  const j = await r.json();
+  if(j.ok){ $("pinModal").classList.remove("show"); switchTab((location.hash || "#ops").slice(1)); }
+  else{ $("loginPinErr").textContent = j.error || "PIN 错误"; }
+};
+
+switchTab((location.hash || "#ops").slice(1));
+</script>
+</body>
+</html>
